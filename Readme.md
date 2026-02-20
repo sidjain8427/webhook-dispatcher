@@ -1,135 +1,3 @@
-<!-- # Webhook Dispatcher System Resilience Challenge
-
-This project implements a fault-tolerant Webhook Notification Engine for a Fintech platform that guarantees **At-Least-Once Delivery**, even under system crashes, network failures, or unreliable destination servers.
-
-The system is designed to operate correctly even when:
-
-- Destination servers frequently fail or timeout
-- Network conditions are unreliable
-- The dispatcher process is terminated unexpectedly
-
----
-
-## 🏗️ Architecture Overview
-
-The system is composed of the following services:
-
-| Service | Responsibility |
-|---------|---------------|
-API Service | Accept webhook events |
-PostgreSQL | Durable job store |
-Worker Service | Dispatch + retry logic |
-Mock Receiver | Simulates unreliable merchant |
-
-Webhook events are:
-
-1. Persisted immediately in PostgreSQL
-2. Picked asynchronously by a worker
-3. Delivered via HTTP POST
-4. Retried on failure using exponential backoff
-
----
-
-## ⚙️ Key Design Decisions
-
-### Durable Queue Using PostgreSQL
-
-Instead of using in-memory queues, webhook jobs are stored in PostgreSQL to ensure:
-
-- No message loss on process crash
-- Retry scheduling persistence
-- System recovery after restart
-
----
-
-### Safe Concurrent Processing
-
-The dispatcher uses:
-
-```sql
-FOR UPDATE SKIP LOCKED -->
-
-
-
-
-
-
-<!-- # Fault-Tolerant Webhook Dispatcher
-System Resilience Challenge Submission
-
-This project implements a **crash-safe webhook delivery system** for a Fintech platform that guarantees **At-Least-Once Delivery**, even when:
-
-- Merchant servers are unreliable
-- Network failures occur
-- The dispatcher process crashes or restarts
-
----
-
-## 📌 Problem Statement
-
-In a payment platform, once a transaction occurs, the system must notify a merchant using an HTTP webhook.
-
-However, the merchant’s system may:
-
-- Timeout
-- Return 5xx responses
-- Be temporarily offline for extended durations
-
-A naïve implementation (direct HTTP call) risks **permanent event loss**.
-
-This system ensures that:
-
-> **Webhook notifications are eventually delivered regardless of system or network failures**
-
----
-
-## 🏗️ System Architecture
-
-The system is composed of four independent services:
-
-| Service | Description |
-|---------|-------------|
-API Service | Accepts incoming webhook events |
-PostgreSQL | Durable job store |
-Worker | Dispatch + retry engine |
-Mock Receiver | Simulates unreliable merchant |
-
-Each service runs inside its own Docker container and communicates over Docker's internal network.
-
----
-
-## 📥 API: Event Ingestion
-
-### Endpoint
-
-    POST /events
-
-### Request Body
-
-Send using Postman / curl:
-
-```json
-{
-  "payload": {
-    "amount": 500,
-    "currency": "INR"
-  },
-  "target_url": "http://receiver:4000/webhook"
-}
-
-Example Using Terminal:
-
-curl -X POST http://localhost:3000/events \
--H "Content-Type: application/json" \
--d '{
-"payload":{"amount":500},
-"target_url":"http://receiver:4000/webhook"
-}'
-
-Expected Response: 
-202 Accepted -->
-
-
 # Fault-Tolerant Webhook Dispatcher
 ## System Resilience Challenge – Levich Solutions Pvt Ltd.
 
@@ -196,7 +64,7 @@ All services are containerized using Docker and communicate over Docker's intern
 
 ### Endpoint
 
-> POST /events
+POST http://localhost:3000/events
 
 ---
 
@@ -204,27 +72,34 @@ All services are containerized using Docker and communicate over Docker's intern
 
 Send using Postman or curl:
 
-### Using postman
-```json 
+### Request Body (Using postman)
+Select:
+
+Body → Raw → JSON
+
+Paste:
+
+```json
 {
-“payload”: {
-“amount”: 500,
-“currency”: “INR”
-},
-“target_url”: “http://receiver:4000/webhook”
+  "payload": {
+    "amount": 500,
+    "currency": "INR"
+  },
+  "target_url": "http://receiver:4000/webhook"
 }
 ```
 
 ---
 
-### Using curl
+### Request Body  (Using Terminal)
+
 ```bash
-curl -X POST http://localhost:3000/events 
--H “Content-Type: application/json” 
--d ‘{
-“payload”:{“amount”:500},
-“target_url”:“http://receiver:4000/webhook”
-}’
+curl -X POST http://localhost:3000/events \
+-H "Content-Type: application/json" \
+-d '{
+"payload":{"amount":500},
+"target_url":"http://receiver:4000/webhook"
+}'
 ```
 
 ---
@@ -256,7 +131,7 @@ Worker uses:
 
 ```sql
 SELECT * FROM webhook_events
-WHERE status IN (‘pending’,‘retrying’)
+WHERE status IN ('pending','retrying')
 AND next_retry_at <= NOW()
 FOR UPDATE SKIP LOCKED
 ```
@@ -343,10 +218,44 @@ Simulates real-world unreliable merchant server by:
 
 ## 🐳 Running The System
 
-### Start All Services
+
+
+### 1. Clone Repository
+
+```bash
+git clone <your-repo-link>
+cd webhook-dispatcher
+```
+
+### 2. Ensure Docker Desktop Is Running
+Verify:
+```bash
+docker info
+```
+### 3. Create Environment File
+Create:
+```bash
+touch .env
+```
+Add:
+
+```bash
+DATABASE_URL=postgres://postgres:postgres@postgres:5432/postgres
+WEBHOOK_SECRET=mysecret
+```
+### 4. Start All Services
 
 From project root: 
-```bash docker compose up –-build ```
+```bash 
+docker compose up --build
+```
+
+This will start:
+- PostgreSQL container
+- API service
+- Worker service
+- Mock Receiver
+
 
 ---
 
@@ -364,17 +273,35 @@ FAIL retry in 8s
 
 SUCCESS
 
+This confirms:
+- Receiver failure
+- Exponential backoff retry
+- Successful eventual delivery
+
 ---
 
 ## 🛑 Testing Crash Recovery
 
 1. Trigger webhook event.
-2. Stop worker container mid retry: docker compose stop worker
-3. Restart worker: docker compose up worker
+   - Send request using Postman or curl.
 
+2. Stop worker container mid retry:
+    ```bash 
+    docker compose stop worker
+    ```
+    Retries will stop.
+
+3. Restart worker: 
+    ```bash 
+    docker compose up worker
+    ```
 
 Retry resumes automatically from persisted state.
 
+This proves:
+- Retry schedule stored in DB
+- No message loss on crash
+- At-Least-Once Delivery guarantee
 ---
 
 ## 📬 Environment Variables
@@ -383,12 +310,29 @@ Configured using: .env
 
 Example:
 
-```bash
+```
 DATABASE_URL=postgres://postgres:postgres@postgres:5432/postgres
 WEBHOOK_SECRET=mysecret
 ```
 
 ---
+
+## 🧠 Design Justification
+
+PostgreSQL is used as a durable job store instead of in-memory queues to ensure:
+  - Retry scheduling survives process crashes
+  - No message loss occurs on worker restarts
+  - Delivery state persists across system failures
+
+In-memory queues would result in permanent message loss if the dispatcher process is terminated mid retry.
+
+## 📌 Delivery Semantics
+
+This system guarantees **At-Least-Once Delivery** semantics.  
+Duplicate webhook delivery may occur in failure scenarios, therefore downstream receivers must be idempotent.
+
+---
+
 
 ## 📈 Advantages
 
@@ -403,10 +347,32 @@ WEBHOOK_SECRET=mysecret
 
 ## ⚠️ Limitations
 
-- Possible duplicate delivery (At-Least-Once semantics)
-- Requires idempotent receiver
-- Retry limits not implemented
-- Dead-letter queue not present
+
+#### 1. Duplicate Delivery Risk
+
+Since the system guarantees At-Least-Once Delivery, the same webhook may be delivered more than once in case of:
+- Network timeout after successful delivery
+- Worker crash after sending request but before DB update
+
+Therefore, receiver must handle idempotency using:
+- Transaction ID
+- Idempotency key
+
+#### 2. No Retry Cap
+
+Retries continue indefinitely until success.
+
+In production:
+- Retry limit should exist
+- Dead Letter Queue should capture permanently failing jobs
+
+#### 3. No Rate Limiting
+
+Repeated retries may overload merchant server.
+
+Production systems should implement:
+- Per-merchant rate limiting
+- Circuit breaker pattern
 
 ---
 
@@ -425,13 +391,13 @@ WEBHOOK_SECRET=mysecret
 
 | Requirement | Implementation |
 |------------|----------------|
-Async dispatch | Worker |
-Crash recovery | Persistent DB |
-Retry scheduling | next_retry_at |
-No in-memory queue | PostgreSQL |
-Backoff | Exponential |
-Auth verification | HMAC |
-Mock receiver | Chaos server |
+| Async dispatch | Worker |
+| Crash recovery | Persistent DB |
+| Retry scheduling | next_retry_at |
+| No in-memory queue | PostgreSQL |
+| Backoff | Exponential |
+| Auth verification | HMAC |
+| Mock receiver | Chaos server |
 
 ---
 
