@@ -1,0 +1,33 @@
+version: "3.8"
+
+services:
+
+ postgres:
+  image: postgres
+  environment:
+   POSTGRES_PASSWORD: postgres
+  ports:
+   - "5433:5432"
+  volumes:
+   - ./migrations:/docker-entrypoint-initdb.d
+
+ api:
+  build: ./api
+  depends_on:
+   - postgres
+  env_file:
+  - .env
+  ports:
+   - "3000:3000"
+
+ worker:
+  build: ./worker
+  depends_on:
+   - postgres
+  env_file:
+  - .env
+
+ receiver:
+  build: ./receiver
+  ports:
+   - "4000:4000"
